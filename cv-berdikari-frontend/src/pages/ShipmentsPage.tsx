@@ -47,8 +47,6 @@ import { Skeleton } from '@/components/shared/skeleton';
 
 // ASSETS
 import logoBerdikari from '@/assets/logo.png';
-import ttdImage from '@/assets/ttd.png';
-import stempelImage from '@/assets/stempel.png';
 
 const loadAsset = (src: string): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
@@ -223,6 +221,7 @@ export default function ShipmentsPage() {
   const handlePrintDO = async (order: any) => {
     try {
       const branch = branches.find((b) => b.id === order.branchId);
+      const client = order.client || branch?.client;
       const items = await getOrderItems(order.id);
       const doc = new jsPDF();
 
@@ -271,18 +270,38 @@ export default function ShipmentsPage() {
         57,
       );
       doc.text(`Ref. PO     : ${order.poNumber}`, 14, 62);
-      const penerimaLeft =
-      196 -
-      Math.max(
-        doc.getTextWidth('Penerima:'),
-        doc.getTextWidth(branch?.name || 'Klien'),
-        Math.min(doc.getTextWidth(branch?.address || '-'), 76),
-      );
-      doc.text('Penerima:', penerimaLeft, 52);
-      doc.setFont('helvetica', 'bold');
-      doc.text(branch?.name || 'Klien', penerimaLeft, 57);
+
+      const recipientBlockX = 120;
       doc.setFont('helvetica', 'normal');
-      doc.text(branch?.address || '-', penerimaLeft, 62, { maxWidth: 76 });
+      doc.text('Kepada:', recipientBlockX, 52);
+      doc.setFont('helvetica', 'bold');
+      doc.text(client?.name || 'PT. REKSO NATIONAL FOOD', recipientBlockX, 57, {
+        maxWidth: 76,
+      });
+      doc.setFont('helvetica', 'normal');
+
+      let recipientInfoY = 62;
+      if (client?.address) {
+        doc.text(client.address, recipientBlockX, recipientInfoY, {
+          maxWidth: 76,
+        });
+        recipientInfoY += 5;
+      }
+
+      doc.text('Penerima/Store:', recipientBlockX, recipientInfoY);
+      doc.setFont('helvetica', 'bold');
+      doc.text(branch?.name || 'Klien', recipientBlockX, recipientInfoY + 5, {
+        maxWidth: 76,
+      });
+      doc.setFont('helvetica', 'normal');
+      doc.text(
+        branch?.address || '-',
+        recipientBlockX,
+        recipientInfoY + 10,
+        { maxWidth: 76 },
+      );
+
+      const tableStartY = Math.max(85, recipientInfoY + 18);
 
       const tableBody = items.map((item: any, idx: number) => [
         idx + 1,
@@ -292,7 +311,7 @@ export default function ShipmentsPage() {
       ]);
       doc.setLineHeightFactor(1);
       autoTable(doc, {
-        startY: 75,
+        startY: tableStartY,
         head: [['No.', 'Nama Barang', 'Kode (SKU)', 'Jumlah']],
         body: tableBody,
         theme: 'grid',
@@ -311,7 +330,7 @@ export default function ShipmentsPage() {
           2: { cellWidth: 40 },
           3: { cellWidth: 22 },
         },
-        margin: { top: 75, bottom: 22 },
+        margin: { top: tableStartY, bottom: 22 },
         willDrawPage: (data) => {
           if (data.pageNumber > 1) drawKop();
         },
@@ -330,45 +349,11 @@ export default function ShipmentsPage() {
         sigY = 75;
       }
 
-      // Dua kolom tanda tangan disusun simetris terhadap tengah halaman
-      // (kiri cx=55, kanan cx=155) dengan baseline vertikal yang sejajar
+      // Dua kolom tanda tangan tanpa gambar identitas pengirim
       doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(0);
-doc.text('Hormat Kami,', 55, sigY + 30, { align: 'center' });
-
-      try {
-        const stempelImg = await loadAsset(stempelImage);
-        doc.addImage(
-          stempelImg,
-          'PNG',
-          32.5,
-          sigY + 37,
-          45,
-          14,
-          undefined,
-          'FAST',
-          0,
-        );
-        const ttdImg = await loadAsset(ttdImage);
-        doc.addImage(
-          ttdImg,
-          'PNG',
-          42.5,
-          sigY + 32,
-          25,
-          18,
-          undefined,
-          'FAST',
-          0,
-        );
-      } catch (e) {
-        console.warn('Asset gagal dimuat');
-      }
-
-      doc.text('( Dinny Elvandri Prinawati )', 55, sigY + 55, {
-        align: 'center',
-      });
+      doc.text('Hormat Kami,', 55, sigY + 30, { align: 'center' });
 
       doc.text('Diterima Oleh,', 155, sigY + 30, { align: 'center' });
       doc.text('( Store Manager )', 155, sigY + 55, { align: 'center' });

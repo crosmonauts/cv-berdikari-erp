@@ -6,6 +6,7 @@ import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { RestockDto } from './dto/restock.dto';
+import { UpdateStockBatchDto } from './dto/update-stock-batch.dto';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -41,14 +42,25 @@ export class ProductsController {
     return this.productsService.findOne(id);
   }
 
-  // 5. Update Data Dasar Produk
+  // 5. Koreksi Harga / Sisa Qty per Batch
+  @Patch(':id/batches/:batchId')
+  @Roles('SUPERADMIN', 'ADMIN')
+  updateStockBatch(
+    @Param('id') id: string,
+    @Param('batchId') batchId: string,
+    @Body() dto: UpdateStockBatchDto,
+  ) {
+    return this.productsService.updateStockBatch(id, batchId, dto);
+  }
+
+  // 6. Update Data Dasar Produk
   @Patch(':id')
   @Roles('SUPERADMIN', 'ADMIN')
   update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto) {
     return this.productsService.update(id, updateProductDto);
   }
 
-  // 6. Hapus Produk
+  // 7. Hapus Produk
   @Delete(':id')
   @Roles('SUPERADMIN', 'ADMIN')
   remove(@Param('id') id: string) {

@@ -37,17 +37,22 @@ import {
   RefreshCw,
   Loader2,
   ArrowUpDown,
+  Layers,
+  Check,
+  X,
 } from 'lucide-react';
 import {
   getProducts,
+  getProduct,
   createProduct,
   updateProduct,
   deleteProduct,
   restockProduct,
+  updateStockBatch,
 } from '@/modules/products/api';
 import { getRegions } from '@/modules/regions/api';
 import { getProductCategories } from '@/modules/product-categories/api';
-import type { Product } from '@/modules/products/types';
+import type { Product, StockBatch } from '@/modules/products/types';
 import type { ProductCategory as ProductCategoryType } from '@/modules/product-categories/types';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
@@ -112,6 +117,18 @@ export default function ProductsPage() {
     quantity: 1,
     purchasePrice: '',
   });
+
+  const [isStockOpen, setIsStockOpen] = useState(false);
+  const [selectedStockProduct, setSelectedStockProduct] =
+    useState<Product | null>(null);
+  const [stockBatches, setStockBatches] = useState<StockBatch[]>([]);
+  const [isStockLoading, setIsStockLoading] = useState(false);
+  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [batchForm, setBatchForm] = useState({
+    purchasePrice: '',
+    currentQuantity: '',
+  });
+  const [isSavingBatch, setIsSavingBatch] = useState(false);
 
   const fetchData = async () => {
     setIsError(false);
@@ -190,6 +207,79 @@ export default function ProductsPage() {
     setSelectedRestock(p);
     setRestockData({ quantity: 1, purchasePrice: (p as any).buyPrice || '' });
     setIsRestockOpen(true);
+  };
+
+  const loadStockBatches = async (productId: string) => {
+    setIsStockLoading(true);
+    try {
+      const detail = await getProduct(productId);
+      setSelectedStockProduct(detail);
+      setStockBatches(detail.batches || []);
+    } catch {
+      toast.error('Gagal memuat data batch stok.');
+    } finally {
+      setIsStockLoading(false);
+    }
+  };
+
+  const handleOpenStock = async (p: Product) => {
+    setSelectedStockProduct(p);
+    setStockBatches(p.batches || []);
+    setEditingBatchId(null);
+    setBatchForm({ purchasePrice: '', currentQuantity: '' });
+    setIsStockOpen(true);
+    await loadStockBatches(p.id);
+  };
+
+  const handleStartEditBatch = (batch: StockBatch) => {
+    setEditingBatchId(batch.id);
+    setBatchForm({
+      purchasePrice: String(batch.purchasePrice),
+      currentQuantity: String(batch.currentQuantity),
+    });
+  };
+
+  const handleCancelEditBatch = () => {
+    setEditingBatchId(null);
+    setBatchForm({ purchasePrice: '', currentQuantity: '' });
+  };
+
+  const handleSaveBatch = async (batch: StockBatch) => {
+    if (!selectedStockProduct) return;
+
+    const purchasePrice = Number(batchForm.purchasePrice);
+    const currentQuantity = Number(batchForm.currentQuantity);
+
+    if (
+      batchForm.purchasePrice === '' ||
+      batchForm.currentQuantity === '' ||
+      !Number.isFinite(purchasePrice) ||
+      !Number.isFinite(currentQuantity) ||
+      purchasePrice < 0 ||
+      currentQuantity < 0
+    ) {
+      toast.error('Harga dan sisa stok harus berupa angka valid.');
+      return;
+    }
+
+    setIsSavingBatch(true);
+    try {
+      await updateStockBatch(selectedStockProduct.id, batch.id, {
+        purchasePrice,
+        currentQuantity,
+      });
+      toast.success('Batch stok berhasil diperbarui.');
+      setEditingBatchId(null);
+      await loadStockBatches(selectedStockProduct.id);
+      fetchData();
+    } catch (error) {
+      const response = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response;
+      toast.error(response?.data?.message || 'Gagal memperbarui batch stok.');
+    } finally {
+      setIsSavingBatch(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -462,6 +552,17 @@ export default function ProductsPage() {
                     </TableCell>
                     <TableCell className="pr-4 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-1 flex-nowrap">
+                        {canManage && (
+                          <Button
+                            onClick={() => handleOpenStock(p)}
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 rounded-lg text-brand-700 hover:bg-brand-50 transition-all"
+                            title="Kelola Stok"
+                          >
+                            <Layers className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                         {canManage && (
                           <Button
                             onClick={() => handleOpenRestock(p)}
@@ -865,6 +966,194 @@ export default function ProductsPage() {
               {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'SIMPAN KLOTER'}
             </Button>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isStockOpen} onOpenChange={setIsStockOpen}>
+        <DialogContent className="sm:max-w-2xl bg-white rounded-xl border-none shadow-2xl p-6">
+          <DialogHeader>
+            <DialogTitle className="font-bold flex items-center gap-2 text-foreground">
+              <Layers className="h-5 w-5 text-brand-800" /> Kelola Stok
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3 mt-2">
+            <div className="flex items-center justify-between rounded-lg bg-brand-50/60 px-3 py-2 ring-1 ring-brand-100">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-brand-800 truncate">
+                  {selectedStockProduct?.name}
+                </p>
+                <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">
+                  {selectedStockProduct?.sku}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">
+                  Total Stok
+                </p>
+                <p className="text-lg font-bold text-brand-900 leading-tight">
+                  {selectedStockProduct?.stock ?? 0}{' '}
+                  {(selectedStockProduct?.unit || 'pcs').toUpperCase()}
+                </p>
+              </div>
+            </div>
+
+            <p className="rounded-lg border border-warning/20 bg-warning/10 px-3 py-2 text-[10px] font-medium leading-relaxed text-warning">
+              Koreksi harga kulakan dan sisa qty per batch. Mengubah sisa qty
+              akan menyesuaikan qty awal agar jumlah barang terjual tetap.
+            </p>
+
+            {isStockLoading ? (
+              <div className="flex items-center justify-center gap-2 py-10 text-xs font-semibold text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Memuat batch stok...
+              </div>
+            ) : stockBatches.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border py-10 text-center text-xs font-medium italic text-muted-foreground">
+                Belum ada batch stok untuk produk ini.
+              </div>
+            ) : (
+              <div className="max-h-[55vh] overflow-y-auto rounded-lg ring-1 ring-border">
+                <Table>
+                  <TableHeader className="bg-muted/50 sticky top-0 z-10">
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="pl-3 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Tanggal
+                      </TableHead>
+                      <TableHead className="text-right text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Harga Kulakan
+                      </TableHead>
+                      <TableHead className="text-center text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Qty Awal
+                      </TableHead>
+                      <TableHead className="text-center text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Sisa
+                      </TableHead>
+                      <TableHead className="pr-3 text-right text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Aksi
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {stockBatches.map((batch) => {
+                      const isEditing = editingBatchId === batch.id;
+                      const nextCurrent = Number(batchForm.currentQuantity);
+                      const previewInitial =
+                        isEditing &&
+                        batchForm.currentQuantity !== '' &&
+                        Number.isFinite(nextCurrent)
+                          ? batch.initialQuantity +
+                            (nextCurrent - batch.currentQuantity)
+                          : batch.initialQuantity;
+
+                      return (
+                        <TableRow key={batch.id} className="align-middle">
+                          <TableCell className="pl-3 py-2 text-[11px] font-medium text-muted-foreground">
+                            {new Date(batch.receivedAt).toLocaleDateString(
+                              'id-ID',
+                            )}
+                          </TableCell>
+                          <TableCell className="py-2 text-right">
+                            {isEditing ? (
+                              <div className="relative inline-block">
+                                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-muted-foreground">
+                                  Rp
+                                </span>
+                                <Input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={batchForm.purchasePrice}
+                                  onChange={(e) =>
+                                    setBatchForm({
+                                      ...batchForm,
+                                      purchasePrice: e.target.value.replace(
+                                        /,/g,
+                                        '.',
+                                      ),
+                                    })
+                                  }
+                                  className="h-8 w-28 pl-7 text-right text-xs font-semibold bg-white ring-1 ring-border"
+                                />
+                              </div>
+                            ) : (
+                              <span className="text-xs font-semibold text-foreground">
+                                Rp{' '}
+                                {batch.purchasePrice.toLocaleString('id-ID')}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="py-2 text-center text-xs font-semibold text-muted-foreground">
+                            {previewInitial}
+                          </TableCell>
+                          <TableCell className="py-2 text-center">
+                            {isEditing ? (
+                              <Input
+                                type="number"
+                                min="0"
+                                value={batchForm.currentQuantity}
+                                onChange={(e) =>
+                                  setBatchForm({
+                                    ...batchForm,
+                                    currentQuantity: e.target.value,
+                                  })
+                                }
+                                className="mx-auto h-8 w-20 text-center text-xs font-bold bg-white ring-1 ring-border"
+                              />
+                            ) : (
+                              <span className="text-xs font-bold text-foreground">
+                                {batch.currentQuantity}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="pr-3 py-2 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              {isEditing ? (
+                                <>
+                                  <Button
+                                    onClick={() => handleSaveBatch(batch)}
+                                    disabled={isSavingBatch}
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-lg text-success hover:bg-success/10"
+                                    title="Simpan"
+                                  >
+                                    {isSavingBatch ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Check className="h-3.5 w-3.5" />
+                                    )}
+                                  </Button>
+                                  <Button
+                                    onClick={handleCancelEditBatch}
+                                    disabled={isSavingBatch}
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-muted"
+                                    title="Batal"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </Button>
+                                </>
+                              ) : (
+                                <Button
+                                  onClick={() => handleStartEditBatch(batch)}
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-brand-50 hover:text-brand-800"
+                                  title="Koreksi Batch"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

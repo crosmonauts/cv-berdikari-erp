@@ -84,7 +84,7 @@ export class OrdersService {
 
       const branch = await tx.branch.findUnique({
         where: { id: createOrderDto.branchId },
-        select: { regionId: true },
+        select: { regionId: true, clientId: true },
       });
       if (!branch) {
         throw new BadRequestException('Cabang tidak ditemukan');
@@ -106,6 +106,7 @@ export class OrdersService {
           poNumber: createOrderDto.poNumber,
           totalAmount: computedTotal,
           branchId: createOrderDto.branchId,
+          clientId: branch.clientId,
           status: 'PENDING',
           paymentStatus: 'UNPAID',
           poDocumentUrl: createOrderDto.poDocumentUrl || null,
@@ -129,6 +130,7 @@ export class OrdersService {
         take: limit,
         include: {
           branch: true,
+          client: true,
           invoice: { include: { receipt: true } },
           shipment: true,
           items: true,
@@ -143,7 +145,11 @@ export class OrdersService {
   findOne(id: string) {
     return this.prisma.purchaseOrder.findUnique({
       where: { id },
-      include: { items: { include: { product: true } }, branch: true },
+      include: {
+        items: { include: { product: true } },
+        branch: true,
+        client: true,
+      },
     });
   }
 
@@ -164,21 +170,40 @@ export class OrdersService {
         }
       }
 
+      let branchForUpdate: {
+        regionId: string | null;
+        clientId: string;
+      } | null = null;
+
+      if (
+        updateOrderDto.branchId !== undefined ||
+        updateOrderDto.items !== undefined
+      ) {
+        const branchId = updateOrderDto.branchId || oldOrder.branchId;
+        branchForUpdate = await tx.branch.findUnique({
+          where: { id: branchId },
+          select: { regionId: true, clientId: true },
+        });
+
+        if (!branchForUpdate) {
+          throw new BadRequestException('Cabang tidak ditemukan');
+        }
+
+        if (updateOrderDto.branchId !== undefined) {
+          mainFields.clientId = branchForUpdate.clientId;
+        }
+      }
+
       if (updateOrderDto.items) {
         const parsedItems =
           typeof updateOrderDto.items === 'string'
             ? JSON.parse(updateOrderDto.items)
             : updateOrderDto.items;
 
-        const branch = await tx.branch.findUnique({
-          where: { id: updateOrderDto.branchId || oldOrder.branchId },
-          select: { regionId: true },
-        });
-
         const itemsWithCost = await this.resolveItemsWithPrices(
           tx,
           parsedItems,
-          branch?.regionId,
+          branchForUpdate?.regionId,
         );
 
         await tx.orderItem.deleteMany({ where: { orderId: id } });

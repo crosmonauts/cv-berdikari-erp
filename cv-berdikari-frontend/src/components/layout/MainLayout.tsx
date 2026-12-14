@@ -17,6 +17,7 @@ import {
   User,
   FolderTree,
   Database,
+  Building2,
   Menu,
   X,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ const allNav: (NavItem | NavGroup)[] = [
     icon: Database,
     children: [
       { name: 'Produk', href: '/products', icon: Package },
+      { name: 'Klien', href: '/clients', icon: Building2 },
       { name: 'Cabang', href: '/branches', icon: Store },
       { name: 'Wilayah', href: '/regions', icon: MapPin },
       { name: 'Kategori', href: '/product-categories', icon: FolderTree },
@@ -46,23 +48,42 @@ const allNav: (NavItem | NavGroup)[] = [
   { name: 'Laporan Pajak', href: '/tax-reports', icon: Receipt },
 ];
 
+const routeAccess: Record<string, string[]> = {
+  '/invoices': ['SUPERADMIN', 'ADMIN', 'EKSPEDISI'],
+  '/warehouse': ['SUPERADMIN', 'ADMIN', 'GUDANG'],
+  '/shipments': ['SUPERADMIN', 'ADMIN', 'EKSPEDISI'],
+  '/tax-reports': ['SUPERADMIN', 'ADMIN'],
+  '/settings/tax': ['SUPERADMIN'],
+  '/products': ['SUPERADMIN', 'ADMIN', 'GUDANG', 'EKSPEDISI'],
+  '/clients': ['SUPERADMIN', 'ADMIN'],
+  '/branches': ['SUPERADMIN', 'ADMIN'],
+  '/regions': ['SUPERADMIN', 'ADMIN'],
+  '/product-categories': ['SUPERADMIN', 'ADMIN'],
+  '/users': ['SUPERADMIN'],
+};
+
+function canAccess(href: string, role: string) {
+  const allowed = routeAccess[href];
+  return !allowed || allowed.includes(role);
+}
+
 function filterNavByRole(nav: (NavItem | NavGroup)[], role: string): (NavItem | NavGroup)[] {
-  return nav.filter((item) => {
+  return nav.reduce<(NavItem | NavGroup)[]>((result, item) => {
     if ('children' in item) {
-      return true;
+      const children = item.children.filter((child) =>
+        canAccess(child.href, role),
+      );
+      if (children.length > 0) {
+        result.push({ ...item, children });
+      }
+      return result;
     }
-    const flatItem = item as NavItem;
-    const routeAccess: Record<string, string[]> = {
-      '/invoices': ['SUPERADMIN', 'ADMIN', 'EKSPEDISI'],
-      '/warehouse': ['SUPERADMIN', 'ADMIN', 'GUDANG'],
-      '/shipments': ['SUPERADMIN', 'ADMIN', 'EKSPEDISI'],
-      '/tax-reports': ['SUPERADMIN', 'ADMIN'],
-      '/settings/tax': ['SUPERADMIN'],
-      '/products': ['SUPERADMIN', 'ADMIN', 'GUDANG'],
-    };
-    const allowed = routeAccess[flatItem.href];
-    return !allowed || allowed.includes(role);
-  });
+
+    if (canAccess(item.href, role)) {
+      result.push(item);
+    }
+    return result;
+  }, []);
 }
 
 export default function MainLayout() {

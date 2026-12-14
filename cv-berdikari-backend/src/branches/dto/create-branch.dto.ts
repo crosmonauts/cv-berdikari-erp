@@ -9,6 +9,10 @@ export class CreateBranchDto {
   @IsNotEmpty()
   name!: string;
 
+  @IsString()
+  @IsNotEmpty()
+  clientId!: string;
+
   @IsOptional()
   @IsString()
   address?: string;

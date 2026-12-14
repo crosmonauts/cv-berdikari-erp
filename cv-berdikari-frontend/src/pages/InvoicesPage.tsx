@@ -251,6 +251,7 @@ export default function InvoicesPage() {
   const handlePrintInvoice = async (invoice: any, order: any) => {
     try {
       const branch = branches.find((b) => b.id === order.branchId);
+      const client = order.client || branch?.client;
       const items = await getOrderItems(order.id);
       const doc = new jsPDF();
 
@@ -297,10 +298,26 @@ export default function InvoicesPage() {
 
       doc.text('Kepada:', 120, 52);
       doc.setFont('helvetica', 'bold');
-      doc.text('PT. REKSO NATIONAL FOOD', 120, 57);
+      doc.text(client?.name || 'PT. REKSO NATIONAL FOOD', 120, 57, {
+        maxWidth: 70,
+      });
       doc.setFont('helvetica', 'normal');
-      doc.text(`Store: ${branch?.name || '-'}`, 120, 62);
-      doc.text(branch?.address || '-', 120, 67, { maxWidth: 70 });
+
+      let recipientInfoY = 62;
+      if (client?.address) {
+        doc.text(client.address, 120, recipientInfoY, { maxWidth: 70 });
+        recipientInfoY += 5;
+      }
+      if (client?.npwp) {
+        doc.text(`NPWP: ${client.npwp}`, 120, recipientInfoY);
+        recipientInfoY += 5;
+      }
+
+      doc.text(`Store: ${branch?.name || '-'}`, 120, recipientInfoY);
+      doc.text(branch?.address || '-', 120, recipientInfoY + 5, {
+        maxWidth: 70,
+      });
+      const tableStartY = Math.max(75, recipientInfoY + 10);
 
       const tableBody = items.map((item: any, idx: number) => [
         idx + 1,
@@ -312,7 +329,7 @@ export default function InvoicesPage() {
       ]);
 
       autoTable(doc, {
-        startY: 75,
+        startY: tableStartY,
         head: [
           ['No', 'SKU / Kode', 'Deskripsi Barang', 'Qty', 'Harga', 'Subtotal'],
         ],
@@ -428,6 +445,7 @@ export default function InvoicesPage() {
   const handlePrintKwitansi = async (invoice: any, order: any) => {
     try {
       const doc = new jsPDF({ format: 'a5', orientation: 'landscape' });
+      const clientName = order.client?.name || 'PT. REKSO NATIONAL FOOD';
       doc.rect(5, 5, 200, 138);
 
       try {
@@ -467,7 +485,7 @@ export default function InvoicesPage() {
       doc.text(':', colonX, 45);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(11);
-      doc.text('PT. REKSO NATIONAL FOOD', valueX, 45);
+      doc.text(clientName, valueX, 45, { maxWidth: 140 });
 
       // 2. JUMLAH PEMBAYARAN (TERBILANG)
       doc.setFontSize(10);

@@ -16,7 +16,21 @@ export interface Order {
   poDocumentUrl?: string;
   createdAt: string;
   branchId?: string;
-  branch?: { id: string; name: string; branchCode: string };
+  branch?: {
+    id: string;
+    name: string;
+    branchCode: string;
+    address?: string;
+    clientId?: string;
+    client?: { id: string; name: string };
+  };
+  clientId?: string;
+  client?: {
+    id: string;
+    name: string;
+    address?: string | null;
+    npwp?: string | null;
+  };
   shipment?: {
     id: string;
     type: string;

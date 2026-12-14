@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -70,6 +74,63 @@ export class ProductsService {
     });
   }
 
+  async updateStockBatch(
+    productId: string,
+    batchId: string,
+    data: { purchasePrice?: number; currentQuantity?: number },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const batch = await tx.stockBatch.findFirst({
+        where: { id: batchId, productId },
+      });
+
+      if (!batch) {
+        throw new NotFoundException('Batch stok tidak ditemukan!');
+      }
+
+      const updateData: {
+        purchasePrice?: number;
+        currentQuantity?: number;
+        initialQuantity?: number;
+      } = {};
+
+      if (data.purchasePrice !== undefined) {
+        const purchasePrice = Number(data.purchasePrice);
+        if (!Number.isFinite(purchasePrice) || purchasePrice < 0) {
+          throw new BadRequestException('Harga kulakan batch tidak valid!');
+        }
+        updateData.purchasePrice = purchasePrice;
+      }
+
+      if (data.currentQuantity !== undefined) {
+        const currentQuantity = Number(data.currentQuantity);
+        if (!Number.isInteger(currentQuantity) || currentQuantity < 0) {
+          throw new BadRequestException('Sisa qty batch tidak valid!');
+        }
+
+        const delta = currentQuantity - batch.currentQuantity;
+        const initialQuantity = batch.initialQuantity + delta;
+        if (initialQuantity < currentQuantity) {
+          throw new BadRequestException(
+            'Qty awal batch tidak boleh lebih kecil dari sisa qty!',
+          );
+        }
+
+        updateData.currentQuantity = currentQuantity;
+        updateData.initialQuantity = initialQuantity;
+      }
+
+      if (Object.keys(updateData).length === 0) {
+        return batch;
+      }
+
+      return tx.stockBatch.update({
+        where: { id: batch.id },
+        data: updateData,
+      });
+    });
+  }
+
   // 3. FIND ALL (INCLUDE HARGA PER WILAYAH)
   async findAll(query: PaginationQueryDto) {
     const page = query.page ?? 1;
@@ -119,7 +180,7 @@ export class ProductsService {
       where: { id },
       include: {
         category: true,
-        batches: true,
+        batches: { orderBy: { receivedAt: 'asc' } },
         regionPrices: { include: { region: true } },
       },
     });

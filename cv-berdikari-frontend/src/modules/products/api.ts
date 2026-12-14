@@ -1,5 +1,5 @@
 import api from '@/lib/api';
-import type { Product } from './types';
+import type { Product, StockBatch } from './types';
 
 export const getProducts = async (): Promise<Product[]> => {
   const response = await api.get(`/products`);
@@ -39,5 +39,17 @@ export const restockProduct = async (
     quantity,
     purchasePrice,
   });
+  return response.data;
+};
+
+export const updateStockBatch = async (
+  productId: string,
+  batchId: string,
+  data: { purchasePrice?: number; currentQuantity?: number },
+): Promise<StockBatch> => {
+  const response = await api.patch(
+    `/products/${productId}/batches/${batchId}`,
+    data,
+  );
   return response.data;
 };

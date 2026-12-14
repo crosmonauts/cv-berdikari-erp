@@ -36,6 +36,7 @@ import {
   AlertTriangle,
   RefreshCw,
   Loader2,
+  Building2,
 } from 'lucide-react';
 import {
   getBranches,
@@ -44,6 +45,7 @@ import {
   deleteBranch,
 } from '@/modules/branches/api';
 import { getRegions } from '@/modules/regions/api';
+import { getClients } from '@/modules/clients/api';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/shared/page-header';
 import { PaginationFooter } from '@/components/shared/pagination-footer';
@@ -53,6 +55,7 @@ import { Skeleton } from '@/components/shared/skeleton';
 export default function BranchesPage() {
   const [branches, setBranches] = useState<any[]>([]);
   const [regions, setRegions] = useState<any[]>([]);
+  const [clients, setClients] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
 
@@ -75,17 +78,20 @@ export default function BranchesPage() {
     address: '',
     phone: '',
     regionId: '',
+    clientId: '',
   });
 
   const fetchData = async () => {
     setIsError(false);
     try {
-      const [branchesData, regionsData] = await Promise.all([
+      const [branchesData, regionsData, clientsData] = await Promise.all([
         getBranches(),
         getRegions().catch(() => []),
+        getClients().catch(() => []),
       ]);
       setBranches(branchesData);
       setRegions(regionsData);
+      setClients(clientsData);
     } catch (error) {
       console.error('Gagal mengambil data:', error);
       setIsError(true);
@@ -104,7 +110,14 @@ export default function BranchesPage() {
 
   const handleOpenAdd = () => {
     setEditingId(null);
-    setFormData({ branchCode: '', name: '', address: '', phone: '', regionId: '' });
+    setFormData({
+      branchCode: '',
+      name: '',
+      address: '',
+      phone: '',
+      regionId: '',
+      clientId: '',
+    });
     setIsOpen(true);
   };
 
@@ -116,6 +129,7 @@ export default function BranchesPage() {
       address: branch.address || '',
       phone: branch.phone || '',
       regionId: branch.regionId || '',
+      clientId: branch.clientId || '',
     });
     setIsOpen(true);
   };
@@ -161,10 +175,12 @@ export default function BranchesPage() {
     .filter((b) => {
       const searchLower = searchTerm.toLowerCase();
       const regionName = b.region ? b.region.name.toLowerCase() : '';
+      const clientName = b.client ? b.client.name.toLowerCase() : '';
       return (
         b.branchCode.toLowerCase().includes(searchLower) ||
         b.name.toLowerCase().includes(searchLower) ||
-        regionName.includes(searchLower)
+        regionName.includes(searchLower) ||
+        clientName.includes(searchLower)
       );
     })
     .sort((a, b) => {
@@ -252,6 +268,7 @@ export default function BranchesPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-6">Kode</TableHead>
+                <TableHead>Klien</TableHead>
                 <TableHead>Wilayah</TableHead>
                 <TableHead>Nama Cabang</TableHead>
                 <TableHead>Kontak</TableHead>
@@ -262,7 +279,7 @@ export default function BranchesPage() {
             <TableBody>
               {paginatedBranches.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-24 text-center">
+                  <TableCell colSpan={7} className="py-24 text-center">
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">
                       <FileText className="h-10 w-10 opacity-40" />
                       <p className="text-xs font-medium italic">
@@ -276,6 +293,12 @@ export default function BranchesPage() {
                   <TableRow key={b.id}>
                     <TableCell className="pl-6 font-semibold text-brand-800 text-sm tracking-tight uppercase font-mono">
                       {b.branchCode}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Building2 className="h-3.5 w-3.5 text-brand-800" />
+                        {b.client?.name || '-'}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <span
@@ -404,6 +427,40 @@ export default function BranchesPage() {
             </div>
 
             <div className="space-y-1 border-t border-border pt-3">
+              <Label className="text-xs font-semibold uppercase text-brand-800">
+                Klien / Penerima
+              </Label>
+              <Select
+                value={formData.clientId}
+                onValueChange={(val) =>
+                  setFormData({ ...formData, clientId: val })
+                }
+                required
+              >
+                <SelectTrigger className="h-9 font-semibold text-xs bg-brand-50 text-brand-900 ring-1 ring-brand-200 focus:ring-2 focus:ring-brand-800">
+                  <SelectValue placeholder="Pilih Klien..." />
+                </SelectTrigger>
+                <SelectContent className="bg-white max-h-48">
+                  {clients.length === 0 ? (
+                    <SelectItem value="empty" disabled>
+                      Belum ada klien
+                    </SelectItem>
+                  ) : (
+                    clients.map((client) => (
+                      <SelectItem
+                        key={client.id}
+                        value={client.id}
+                        className="text-xs font-semibold text-foreground"
+                      >
+                        {client.name}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
               <Label className="text-xs font-semibold uppercase text-muted-foreground">
                 Nama Cabang
               </Label>

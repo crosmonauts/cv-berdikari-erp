@@ -2,7 +2,7 @@ import api from '@/lib/api';
 import type { Branch } from './types';
 
 export const getBranches = async (): Promise<Branch[]> => {
-  const response = await api.get(`/branches`);
+  const response = await api.get('/branches?limit=1000');
   return response.data.data;
 };
 

@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import { getOrders, createOrder, updateOrder } from '@/modules/orders/api';
 import { getBranches } from '@/modules/branches/api';
+import { getClients } from '@/modules/clients/api';
 import { getProducts } from '@/modules/products/api';
 import { getOrderItems } from '@/modules/order-items/api';
 import { toast } from 'sonner';
@@ -61,6 +62,7 @@ export default function OrdersPage() {
   const { canManage } = useUserRole();
   const [orders, setOrders] = useState<any[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
+  const [clients, setClients] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -106,6 +108,7 @@ export default function OrdersPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [formData, setFormData] = useState({
     poNumber: '',
+    clientId: '',
     branchId: '',
     status: 'PENDING',
   });
@@ -139,10 +142,15 @@ export default function OrdersPage() {
       return;
     }
     try {
-      const b = await getBranches();
+      const [b, c] = await Promise.all([
+        getBranches(),
+        getClients().catch(() => []),
+      ]);
       setBranches(b);
+      setClients(c);
     } catch {
       setBranches([]);
+      setClients([]);
     }
     setIsLoading(false);
   };
@@ -267,7 +275,12 @@ export default function OrdersPage() {
 
   const handleOpenAdd = () => {
     setEditingId(null);
-    setFormData({ poNumber: '', branchId: '', status: 'PENDING' });
+    setFormData({
+      poNumber: '',
+      clientId: '',
+      branchId: '',
+      status: 'PENDING',
+    });
     setCartItems([]);
     setTempItem({ productId: '', quantity: 1, clientItemCode: '' });
     setSelectedFile(null);
@@ -277,8 +290,10 @@ export default function OrdersPage() {
 
   const handleOpenEdit = async (order: any) => {
     setEditingId(order.id);
+    const branch = branches.find((b) => b.id === order.branchId);
     setFormData({
       poNumber: order.poNumber,
+      clientId: order.clientId || order.client?.id || branch?.clientId || '',
       branchId: order.branchId,
       status: order.status,
     });
@@ -314,6 +329,8 @@ export default function OrdersPage() {
         });
         toast.success('PO berhasil diperbarui');
       } else {
+        if (!formData.clientId || !formData.branchId)
+          return toast.error('Pilih Klien dan Cabang terlebih dahulu!');
         if (cartItems.length === 0)
           return toast.error('Pilih minimal 1 barang di keranjang!');
         if (!selectedFile) return toast.error('Berkas PDF wajib diunggah!');
@@ -379,6 +396,10 @@ export default function OrdersPage() {
     `${p.sku} ${p.name}`
       .toLowerCase()
       .includes(productSearchTerm.toLowerCase()),
+  );
+
+  const filteredBranches = branches.filter(
+    (b) => b.clientId === formData.clientId,
   );
 
   if (isError) {
@@ -506,7 +527,7 @@ export default function OrdersPage() {
                     Tanggal
                   </TableHead>
                   <TableHead className="py-4 text-xs font-semibold uppercase text-muted-foreground">
-                    Cabang Klien
+                    Klien / Cabang
                   </TableHead>
                   <TableHead className="py-4 text-xs font-semibold uppercase text-muted-foreground text-right">
                     Total Nilai
@@ -539,6 +560,7 @@ export default function OrdersPage() {
                     const branch = branches.find(
                       (b) => b.id === order.branchId,
                     );
+                    const client = order.client || branch?.client;
                     const formattedDate = new Date(
                       order.createdAt,
                     ).toLocaleDateString('id-ID', {
@@ -565,7 +587,10 @@ export default function OrdersPage() {
                           </span>
                         </TableCell>
                         <TableCell className="py-4">
-                          <span className="font-bold text-muted-foreground text-xs">
+                          <span className="block font-bold text-foreground text-xs">
+                            {client?.name || '-'}
+                          </span>
+                          <span className="block text-[10px] font-semibold text-muted-foreground">
                             {branch?.name || '-'}
                           </span>
                         </TableCell>
@@ -726,15 +751,19 @@ export default function OrdersPage() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs font-semibold uppercase text-muted-foreground">
-                    Cabang Klien
+                    Klien / Penerima
                   </Label>
                   <Select
-                    value={formData.branchId}
+                    value={formData.clientId}
                     onValueChange={(val) => {
-                      setFormData({ ...formData, branchId: val });
+                      setFormData({
+                        ...formData,
+                        clientId: val,
+                        branchId: '',
+                      });
                       if (cartItems.length > 0) {
                         toast.error(
-                          'Perhatian: Cabang diubah! Keranjang dikosongkan otomatis untuk menyesuaikan ulang harga khusus wilayah.',
+                          'Perhatian: Klien diubah! Keranjang dikosongkan otomatis.',
                         );
                         setCartItems([]);
                       }
@@ -743,20 +772,62 @@ export default function OrdersPage() {
                     disabled={!!editingId}
                   >
                     <SelectTrigger className="h-10 bg-muted font-semibold border-none ring-1 ring-border focus:ring-2 focus:ring-brand-800 shadow-none">
-                      <SelectValue placeholder="Pilih Cabang..." />
+                      <SelectValue placeholder="Pilih Klien..." />
                     </SelectTrigger>
                     <SelectContent
                       position="popper"
                       className="bg-white max-h-[250px] overflow-y-auto"
                     >
-                      {branches.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>
-                          {b.name}
+                      {clients.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold uppercase text-muted-foreground">
+                  Cabang / Store
+                </Label>
+                <Select
+                  value={formData.branchId}
+                  onValueChange={(val) => {
+                    setFormData({ ...formData, branchId: val });
+                    if (cartItems.length > 0) {
+                      toast.error(
+                        'Perhatian: Cabang diubah! Keranjang dikosongkan otomatis untuk menyesuaikan ulang harga khusus wilayah.',
+                      );
+                      setCartItems([]);
+                    }
+                  }}
+                  required
+                  disabled={!formData.clientId || !!editingId}
+                >
+                  <SelectTrigger className="h-10 bg-muted font-semibold border-none ring-1 ring-border focus:ring-2 focus:ring-brand-800 shadow-none">
+                    <SelectValue placeholder="Pilih Cabang..." />
+                  </SelectTrigger>
+                  <SelectContent
+                    position="popper"
+                    className="bg-white max-h-[250px] overflow-y-auto"
+                  >
+                    {filteredBranches.length === 0 ? (
+                      <SelectItem value="empty" disabled>
+                        {formData.clientId
+                          ? 'Klien ini belum memiliki cabang'
+                          : 'Pilih klien terlebih dahulu'}
+                      </SelectItem>
+                    ) : (
+                      filteredBranches.map((b) => (
+                        <SelectItem key={b.id} value={b.id}>
+                          {b.name}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
               </div>
               {editingId && (
                 <div className="space-y-1 border-t pt-3">

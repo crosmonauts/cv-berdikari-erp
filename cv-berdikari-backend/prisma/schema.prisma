@@ -41,7 +41,21 @@ model User {
 }
 
 // ---------------------------------------------------------
-// Laci 2: Daftar Cabang (McDonald's / Klien)
+// Laci 2: Client / Penerima (Perusahaan)
+// ---------------------------------------------------------
+model Client {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  address   String?
+  npwp      String?
+  createdAt DateTime @default(now())
+
+  branches Branch[]
+  orders   PurchaseOrder[]
+}
+
+// ---------------------------------------------------------
+// Laci 3: Daftar Cabang (Store di bawah Client)
 // ---------------------------------------------------------
 model Branch {
   id         String          @id @default(uuid())
@@ -51,11 +65,16 @@ model Branch {
   npwp       String?
   phone      String?         
   
+  clientId   String
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
   // PERUBAHAN: Relasi diubah mengarah ke Laci 11 (Region)
   regionId   String?
   region     Region?         @relation(fields: [regionId], references: [id])
   
   orders     PurchaseOrder[]
+
+  @@index([clientId])
 }
 
 // ---------------------------------------------------------
@@ -118,9 +137,11 @@ model PurchaseOrder {
   poDocumentUrl String?  
   createdAt     DateTime      @default(now())
   
-  // Relasi Cabang
+  // Relasi Cabang & Client (snapshot client saat PO dibuat)
   branchId      String
   branch        Branch   @relation(fields: [branchId], references: [id])
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
   
   // Relasi Transaksi
   items         OrderItem[]
@@ -128,6 +149,7 @@ model PurchaseOrder {
   shipment      Shipment?
 
   @@index([status])
+  @@index([clientId])
 }
 
 // ---------------------------------------------------------

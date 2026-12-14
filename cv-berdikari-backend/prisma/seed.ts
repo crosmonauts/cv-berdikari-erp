@@ -48,6 +48,7 @@ async function main() {
   await prisma.product.deleteMany();
   await prisma.productCategory.deleteMany();
   await prisma.branch.deleteMany();
+  await prisma.client.deleteMany();
   await prisma.region.deleteMany();
   console.log('✅ Data transaksional bersih.\n');
 
@@ -178,7 +179,18 @@ async function main() {
   console.log(`✅ ${seedData.products.length} produk + harga wilayah tersimpan.\n`);
 
   // ─────────────────────────────────────────────────────────
-  //  5. BRANCHES
+  //  5. CLIENT / PENERIMA
+  // ─────────────────────────────────────────────────────────
+  console.log('⏳ Menyuntikkan data Client...');
+  const client = await prisma.client.create({
+    data: {
+      name: 'PT. REKSO NATIONAL FOOD',
+    },
+  });
+  console.log('✅ 1 client tersimpan.\n');
+
+  // ─────────────────────────────────────────────────────────
+  //  6. BRANCHES
   // ─────────────────────────────────────────────────────────
   console.log('⏳ Menyuntikkan data Cabang...');
   const branchSeeds = [
@@ -199,6 +211,7 @@ async function main() {
         address: b.address,
         phone: b.phone,
         npwp: b.npwp,
+        clientId: client.id,
         regionId: regionMap[b.regionCode],
       },
     });
@@ -224,6 +237,7 @@ async function main() {
   console.log(`  • ${regionData.length} Wilayah`);
   console.log(`  • ${seedData.products.length} Produk`);
   console.log(`  • ${regionPriceCount} Harga Wilayah + Kode Klien`);
+  console.log(`  • 1 Client / Penerima`);
   console.log(`  • ${branchSeeds.length} Cabang`);
   console.log('');
   console.log('🚀  PROSES SEEDING SELESAI DENGAN SUKSES!');

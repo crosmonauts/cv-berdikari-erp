@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProductsModule } from './products/products.module';
+import { ClientsModule } from './clients/clients.module';
 import { BranchesModule } from './branches/branches.module';
 import { OrderItemsModule } from './order-items/order-items.module';
 import { InvoicesModule } from './invoices/invoices.module';
@@ -22,12 +23,15 @@ import { NsfpPoolModule } from './nsfp-pool/nsfp-pool.module';
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([{
-      ttl: 60000,
-      limit: 30,
-    }]),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 30,
+      },
+    ]),
     PrismaModule,
     ProductsModule,
+    ClientsModule,
     BranchesModule,
     OrderItemsModule,
     InvoicesModule,

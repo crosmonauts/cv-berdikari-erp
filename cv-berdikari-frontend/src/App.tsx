@@ -8,6 +8,7 @@ import LoginPage from "@/pages/LoginPage";
 import DashboardPage from "@/pages/DashboardPage";
 import ProductsPage from "@/pages/ProductsPage";
 import BranchesPage from "@/pages/BranchesPage";
+import ClientsPage from "@/pages/ClientsPage";
 import RegionsPage from "@/pages/RegionsPage";
 import UsersPage from "@/pages/UsersPage";
 import ProductCategoriesPage from "@/pages/product-categories/ProductCategoriesPage";
@@ -42,6 +43,11 @@ function App() {
             <Route path="/branches" element={
               <RouteGuard allowedRoles={['SUPERADMIN', 'ADMIN']}>
                 <ErrorBoundary><BranchesPage /></ErrorBoundary>
+              </RouteGuard>
+            } />
+            <Route path="/clients" element={
+              <RouteGuard allowedRoles={['SUPERADMIN', 'ADMIN']}>
+                <ErrorBoundary><ClientsPage /></ErrorBoundary>
               </RouteGuard>
             } />
             <Route path="/regions" element={

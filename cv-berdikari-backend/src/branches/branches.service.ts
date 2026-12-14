@@ -13,6 +13,7 @@ export class BranchesService {
       data: {
         branchCode: createBranchDto.branchCode,
         name: createBranchDto.name,
+        clientId: createBranchDto.clientId,
         address: createBranchDto.address ?? '',
         phone: createBranchDto.phone ?? null,
         regionId: createBranchDto.regionId ?? null,
@@ -30,7 +31,7 @@ export class BranchesService {
         skip,
         take: limit,
         orderBy: { id: 'desc' },
-        include: { region: true },
+        include: { region: true, client: true },
       }),
       this.prisma.branch.count(),
     ]);
@@ -40,7 +41,7 @@ export class BranchesService {
   async findOne(id: string) {
     const branch = await this.prisma.branch.findUnique({
       where: { id },
-      include: { region: true },
+      include: { region: true, client: true },
     });
     if (!branch)
       throw new NotFoundException(`Cabang dengan ID ${id} tidak ditemukan`);
@@ -56,6 +57,7 @@ export class BranchesService {
       data: {
         branchCode: updateBranchDto.branchCode,
         name: updateBranchDto.name,
+        clientId: updateBranchDto.clientId ?? existing.clientId,
         address: updateBranchDto.address ?? '',
         phone: updateBranchDto.phone ?? null,
         regionId: updateBranchDto.regionId ?? null,

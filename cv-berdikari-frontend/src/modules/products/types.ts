@@ -6,6 +6,15 @@ export interface RegionPrice {
   region: { id: string; code: string; name: string };
 }
 
+export interface StockBatch {
+  id: string;
+  productId: string;
+  purchasePrice: number;
+  initialQuantity: number;
+  currentQuantity: number;
+  receivedAt: string;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -19,5 +28,5 @@ export interface Product {
   stock: number;
   buyPrice: number;
   regionPrices?: RegionPrice[];
-  batches?: any[];
+  batches?: StockBatch[];
 }

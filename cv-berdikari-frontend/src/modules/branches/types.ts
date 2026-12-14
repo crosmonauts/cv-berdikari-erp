@@ -6,6 +6,12 @@ export interface Branch {
   phone: string;
   npwp?: string;
 
+  clientId: string;
+  client?: {
+    id: string;
+    name: string;
+  };
+
   regionId: string;
   region?: {
     id: string;
