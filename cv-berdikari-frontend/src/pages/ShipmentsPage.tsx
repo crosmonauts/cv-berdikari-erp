@@ -338,8 +338,8 @@ export default function ShipmentsPage() {
 
       const finalY = (doc as any).lastAutoTable.finalY || 150;
 
-      // Blok tanda tangan butuh ~65mm; pindah halaman bila ruang tak cukup
-      const SIGNATURE_HEIGHT = 65;
+      // Blok tanda tangan butuh ~50mm; pindah halaman bila ruang tak cukup
+      const SIGNATURE_HEIGHT = 50;
       const PAGE_HEIGHT = doc.internal.pageSize.getHeight();
       const BOTTOM_RESERVE = 22;
       let sigY = finalY;
@@ -353,10 +353,10 @@ export default function ShipmentsPage() {
       doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(0);
-      doc.text('Hormat Kami,', 55, sigY + 30, { align: 'center' });
+      doc.text('Hormat Kami,', 55, sigY + 14, { align: 'center' });
 
-      doc.text('Diterima Oleh,', 155, sigY + 30, { align: 'center' });
-      doc.text('( Store Manager )', 155, sigY + 55, { align: 'center' });
+      doc.text('Diterima Oleh,', 155, sigY + 14, { align: 'center' });
+      doc.text('( Store Manager )', 155, sigY + 39, { align: 'center' });
 
       // Footer nomor halaman di semua halaman
       const totalPages = doc.getNumberOfPages();

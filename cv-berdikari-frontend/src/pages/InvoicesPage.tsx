@@ -356,31 +356,14 @@ export default function InvoicesPage() {
         finalY = 20;
       }
 
-      const dpp = order.totalAmount / 1.11;
-      const ppn = order.totalAmount - dpp;
-
-      doc.setFontSize(9);
-      doc.setTextColor(100);
-      doc.text('Total Dasar (DPP):', 115, finalY + 10);
-      doc.text(
-        `Rp ${dpp.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`,
-        160,
-        finalY + 10,
-      );
-      doc.text('PPN (11%):', 115, finalY + 16);
-      doc.text(
-        `Rp ${ppn.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`,
-        160,
-        finalY + 16,
-      );
       doc.setFontSize(11);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(0, 0, 0);
-      doc.text('GRAND TOTAL:', 115, finalY + 24);
+      doc.text('TOTAL + PPN:', 115, finalY + 12);
       doc.text(
         `Rp ${order.totalAmount.toLocaleString('id-ID')}`,
         160,
-        finalY + 24,
+        finalY + 12,
       );
 
       doc.setFontSize(8);
@@ -389,7 +372,7 @@ export default function InvoicesPage() {
       const teksTerbilang = terbilang(order.totalAmount)
         .replace(/\s+/g, ' ')
         .trim();
-      doc.text('Terbilang: ' + teksTerbilang + ' Rupiah', 115, finalY + 30, {
+      doc.text('Terbilang: ' + teksTerbilang + ' Rupiah', 115, finalY + 20, {
         maxWidth: 85,
       });
 
@@ -434,7 +417,7 @@ export default function InvoicesPage() {
       }
 
       doc.setTextColor(0);
-      doc.text('( Dinny Elvandari Prinawati )', 145, finalY + 75);
+      doc.text('( Dinny Elvandari Prinawati )', 145, finalY + 66);
       doc.save(`Invoice_${invoice.invoiceNumber}.pdf`);
     } catch (e) {
       toast.error('Error Cetak Invoice');
